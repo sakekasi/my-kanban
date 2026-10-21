@@ -1,12 +1,20 @@
 import { KanbanView } from "./kanban-view";
-import { CONFIG_KEY_TAG_COLORS } from "./constants";
+import {
+  CLAUDE_ORANGE,
+  CLAUDE_TAG,
+  CONFIG_KEY_TAG_COLORS,
+  NO_VALUE_COLUMN,
+} from "./constants";
 import { App, Modal, TFile, setIcon, setTooltip, Setting } from "obsidian";
 import { TagEditModal } from "./tag-edit-modal";
 import { relativeLuminance } from "./color-utils";
 
+const TAG_MIME = "application/x-base-board-tag";
+
 export class Tags {
   private view: KanbanView;
   public activeFilters: Set<string> = new Set();
+  private tagDropTarget: HTMLElement | null = null;
 
   constructor(view: KanbanView) {
     this.view = view;
@@ -43,6 +51,7 @@ export class Tags {
   }
 
   public getColorForTag(tag: string): string {
+    if (tag === CLAUDE_TAG) return CLAUDE_ORANGE;
     const customColors = this.getColors();
     return customColors[tag] || this.getDeterministicColor(tag);
   }
@@ -93,7 +102,84 @@ export class Tags {
     }).open();
   }
 
-  public renderFilterBar(container: HTMLElement): void {
+  public async addTagToFile(file: TFile, tag: string): Promise<void> {
+    const currentTags = this.extractTagsFromFile(file);
+    if (currentTags.includes(tag)) return;
+    await this.view.app.fileManager.processFrontMatter(
+      file,
+      (fm: Record<string, unknown>) => {
+        delete fm.tag;
+        fm.tags = [...currentTags, tag];
+      },
+    );
+  }
+
+  // Pill drags carry TAG_MIME, which DragDropManager ignores (its dragType
+  // stays null), so tag drops never move cards. Registered once per container.
+  private initTagDrop(container: HTMLElement): void {
+    if (this.tagDropTarget === container) return;
+    this.tagDropTarget = container;
+
+    // A card, or a column header (which sets the column's tag).
+    const cardUnder = (e: DragEvent): HTMLElement | null => {
+      if (!e.dataTransfer?.types.includes(TAG_MIME)) return null;
+      const target = e.target as HTMLElement;
+      const el =
+        target.closest(".base-board-card") ??
+        target.closest(".base-board-column-header");
+      return el instanceof HTMLElement ? el : null;
+    };
+    const clearHighlight = () =>
+      container
+        .querySelectorAll(".base-board-card--tag-drop")
+        .forEach((el) => el.classList.remove("base-board-card--tag-drop"));
+
+    container.addEventListener("dragover", (e) => {
+      if (!e.dataTransfer?.types.includes(TAG_MIME)) return;
+      const cardEl = cardUnder(e);
+      if (cardEl?.hasClass("base-board-card--tag-drop")) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+        return;
+      }
+      clearHighlight();
+      if (!cardEl) {
+        e.dataTransfer.dropEffect = "none";
+        return;
+      }
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      cardEl.addClass("base-board-card--tag-drop");
+    });
+    container.addEventListener("dragleave", (e) => {
+      if (e.relatedTarget instanceof Node && container.contains(e.relatedTarget))
+        return;
+      clearHighlight();
+    });
+    container.addEventListener("dragend", clearHighlight);
+    container.addEventListener("drop", (e) => {
+      const cardEl = cardUnder(e);
+      clearHighlight();
+      if (!cardEl) return;
+      e.preventDefault();
+      const tag = e.dataTransfer?.getData(TAG_MIME);
+      if (!tag) return;
+      if (cardEl.hasClass("base-board-column-header")) {
+        const columnName = cardEl.closest<HTMLElement>(".base-board-column")
+          ?.dataset.columnName;
+        if (!columnName || columnName === NO_VALUE_COLUMN) return;
+        this.view.setColumnTag(columnName, tag);
+        return;
+      }
+      const path = cardEl.dataset.filePath;
+      if (!path) return;
+      const file = this.view.app.vault.getAbstractFileByPath(path);
+      if (!(file instanceof TFile)) return;
+      void this.addTagToFile(file, tag);
+    });
+  }
+
+  public renderFilterBar(container: HTMLElement): HTMLElement | null {
     const allTags = new Set<string>();
 
     for (const group of this.view.currentGroups) {
@@ -105,16 +191,20 @@ export class Tags {
       }
     }
 
-    if (allTags.size === 0 && this.activeFilters.size === 0) {
-      return;
-    }
-
     // Insert before the board
     const boardEl = container.querySelector(".base-board-board");
-    if (!boardEl) return;
+    if (!boardEl) return null;
 
     const barEl = container.createDiv({ cls: "base-board-filter-bar" });
     container.insertBefore(barEl, boardEl);
+    this.initTagDrop(container);
+
+    // Feedback mode's button lives in this bar, so keep it even with no tags.
+    if (allTags.size === 0 && this.activeFilters.size === 0) {
+      if (this.view.plugin.feedback.enabled) return barEl;
+      barEl.remove();
+      return null;
+    }
 
     const titleEl = barEl.createSpan({
       cls: "base-board-filter-title",
@@ -132,6 +222,13 @@ export class Tags {
     for (const tag of tagsArray) {
       const pill = barEl.createSpan({ cls: "base-board-filter-pill" });
       pill.textContent = tag;
+      pill.draggable = true;
+      pill.addEventListener("dragstart", (e) => {
+        if (!e.dataTransfer) return;
+        e.dataTransfer.effectAllowed = "copy";
+        e.dataTransfer.setData(TAG_MIME, tag);
+        e.dataTransfer.setData("text/plain", `#${tag}`);
+      });
 
       const tagColor = this.getColorForTag(tag);
       if (tagColor) {
@@ -147,7 +244,7 @@ export class Tags {
         pill.addClass("is-active");
       }
 
-      setTooltip(pill, "Click to filter · Right-click to change color");
+      setTooltip(pill, "Click to filter · Drag onto a card to add, or a column header to tag the column · Right-click to change color");
 
       pill.addEventListener("contextmenu", (e) => {
         e.preventDefault();
@@ -176,6 +273,7 @@ export class Tags {
         this.view.scheduleRender();
       });
     }
+    return barEl;
   }
 }
 
@@ -226,6 +324,56 @@ export class ColorPickerModal extends Modal {
           .setCta()
           .onClick(() => this.close());
       });
+  }
+
+  onClose(): void {
+    this.contentEl.empty();
+  }
+}
+
+export class ColumnTagModal extends Modal {
+  private tag: string;
+  private onSubmit: (tag: string | null) => void;
+
+  constructor(app: App, tag: string, onSubmit: (tag: string | null) => void) {
+    super(app);
+    this.tag = tag;
+    this.onSubmit = onSubmit;
+  }
+
+  onOpen(): void {
+    const { contentEl } = this;
+    contentEl.createEl("h3", { text: "Column tag" });
+    contentEl.createEl("p", {
+      text: "Cards moved into or created in this column get this tag. It stays when they move out.",
+      cls: "setting-item-description",
+    });
+
+    new Setting(contentEl).setName("Tag").addText((text) => {
+      text.setValue(this.tag).setPlaceholder("e.g. urgent");
+      text.onChange((value) => (this.tag = value.trim().replace(/^#/, "")));
+      text.inputEl.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter") return;
+        this.submit(this.tag || null);
+      });
+    });
+
+    new Setting(contentEl)
+      .addButton((btn) => {
+        btn.setButtonText("Remove").onClick(() => this.submit(null));
+        btn.buttonEl.classList.add("mod-warning");
+      })
+      .addButton((btn) =>
+        btn
+          .setButtonText("Save")
+          .setCta()
+          .onClick(() => this.submit(this.tag || null)),
+      );
+  }
+
+  private submit(tag: string | null): void {
+    this.onSubmit(tag);
+    this.close();
   }
 
   onClose(): void {

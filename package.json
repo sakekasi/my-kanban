@@ -1,5 +1,5 @@
 {
-  "name": "obsidian-base-board",
+  "name": "my-kanban",
   "version": "2.6.1",
   "description": "Kanban board view for Bases with drag and drop",
   "main": "main.js",
@@ -25,6 +25,7 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@eslint/json": "2.1.1",
+    "@types/node": "^22.20.5",
     "esbuild": "0.28.2",
     "eslint": "10.12.0",
     "eslint-config-prettier": "10.1.8",

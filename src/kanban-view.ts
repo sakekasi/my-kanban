@@ -18,6 +18,8 @@ import { DragDropManager } from "./drag-drop";
 import { ColumnManager } from "./column";
 import { CardManager } from "./card";
 import { Tags } from "./tags";
+import { FeedbackOverlay } from "./feedback/overlay";
+import { renderClaudeColumn, renderFeedbackButton } from "./feedback/claude-column";
 import {
   compareOrderValues,
   generateOrderKeys,
@@ -33,6 +35,7 @@ import {
   CONFIG_KEY_COLLAPSED_COLUMNS,
   CONFIG_KEY_OPEN_BEHAVIOR,
   CONFIG_KEY_COLUMN_COLORS,
+  CONFIG_KEY_COLUMN_TAGS,
   CONFIG_KEY_WIP_LIMITS,
   CONFIG_KEY_COVER_PROPERTY,
   CONFIG_KEY_ADD_TO_TOP,
@@ -69,7 +72,7 @@ export class KanbanView extends BasesView implements HoverParent {
   /** True until the first successful render completes. */
   private isFirstRender = true;
   /** Debounce timer for render calls. */
-  private renderTimer: ReturnType<typeof setTimeout> | null = null;
+  private renderTimer: number | null = null;
   /** Local drop intent retained until Bases publishes the matching groups. */
   private optimisticMoves = new Map<string, string>();
   private optimisticColumnOrders = new Map<string, string[]>();
@@ -78,6 +81,7 @@ export class KanbanView extends BasesView implements HoverParent {
   /** Currently selected card file paths (for batch operations) */
   public selectedCards: Set<string> = new Set();
   public detailLeaf: WorkspaceLeaf | null = null;
+  public feedbackOverlay: FeedbackOverlay;
 
   constructor(
     controller: QueryController,
@@ -92,6 +96,8 @@ export class KanbanView extends BasesView implements HoverParent {
     this.tags = new Tags(this);
     this.cardManager = new CardManager(this);
     this.columnManager = new ColumnManager(this);
+    this.feedbackOverlay = new FeedbackOverlay(this, plugin.feedback.store);
+    plugin.feedback.register(this);
 
     this.dragDropManager = new DragDropManager(this.app, {
       onCardDrop: (
@@ -108,6 +114,8 @@ export class KanbanView extends BasesView implements HoverParent {
   onload(): void {}
 
   onunload(): void {
+    this.plugin.feedback.unregister(this);
+    this.feedbackOverlay.exit();
     this.dragDropManager.destroy();
     if (this.renderTimer) window.clearTimeout(this.renderTimer);
   }
@@ -273,6 +281,21 @@ export class KanbanView extends BasesView implements HoverParent {
     return typeof val === "string" && val.trim() !== "" ? val.trim() : null;
   }
 
+  /** Path of the .base file this view belongs to, when it is open in a leaf. */
+  public boardFilePath(): string | undefined {
+    let path: string | undefined;
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      if (path || !leaf.view.containerEl.contains(this.containerEl)) return;
+      path = (leaf.view as { file?: TFile | null }).file?.path;
+    });
+    return path;
+  }
+
+  public isActiveView(): boolean {
+    const active = this.app.workspace.getMostRecentLeaf();
+    return !!active?.view.containerEl.contains(this.containerEl);
+  }
+
   public isLeafAttached(leaf: WorkspaceLeaf): boolean {
     let found = false;
     this.app.workspace.iterateAllLeaves((l) => {
@@ -290,7 +313,31 @@ export class KanbanView extends BasesView implements HoverParent {
 
   public getColumnColor(columnName: string): string | null {
     const customColors = this.getColumnColors();
-    return customColors[columnName] ?? null;
+    if (customColors[columnName]) return customColors[columnName];
+    const tag = this.getColumnTag(columnName);
+    return tag ? this.tags.getColorForTag(tag) : null;
+  }
+
+  public getColumnTags(): Record<string, string> {
+    const raw = this.config?.get(CONFIG_KEY_COLUMN_TAGS);
+    return raw && typeof raw === "object"
+      ? (raw as Record<string, string>)
+      : {};
+  }
+
+  public getColumnTag(columnName: string): string | null {
+    return this.getColumnTags()[columnName] ?? null;
+  }
+
+  public setColumnTag(columnName: string, tag: string | null): void {
+    const tags = this.getColumnTags();
+    if (tag) {
+      tags[columnName] = tag;
+    } else {
+      delete tags[columnName];
+    }
+    this.config?.set(CONFIG_KEY_COLUMN_TAGS, tags);
+    this.scheduleRender();
   }
 
   public setColumnColor(columnName: string, color: string): void {
@@ -382,6 +429,18 @@ export class KanbanView extends BasesView implements HoverParent {
       return;
     }
     fm[groupByProp] = coerceColumnValue(columnName, this.groupByValueType());
+    this.addColumnTag(fm, columnName);
+  }
+
+  /** Cards entering a tagged column pick up its tag; leaving never removes it. */
+  private addColumnTag(fm: Record<string, unknown>, columnName: string): void {
+    const tag = this.getColumnTag(columnName);
+    if (!tag) return;
+    const raw = fm.tags ?? fm.tag;
+    const existing = (Array.isArray(raw) ? raw : raw ? [raw] : []).map(String);
+    if (existing.some((t) => t.replace(/^#/, "") === tag)) return;
+    delete fm.tag;
+    fm.tags = [...existing, tag];
   }
 
   /**
@@ -633,7 +692,10 @@ export class KanbanView extends BasesView implements HoverParent {
       this.isFirstRender = false;
     }
 
-    this.tags.renderFilterBar(this.containerEl);
+    const filterBarEl = this.tags.renderFilterBar(this.containerEl);
+    if (filterBarEl && this.plugin.feedback.enabled) {
+      renderFeedbackButton(this, filterBarEl);
+    }
 
     columns.forEach((columnName, idx) => {
       const group = this.getGroupForColumn(columnName);
@@ -647,6 +709,7 @@ export class KanbanView extends BasesView implements HoverParent {
     });
 
     this.columnManager.renderAddColumnButton(boardEl);
+    if (this.plugin.feedback.enabled) renderClaudeColumn(this, boardEl);
     this.dragDropManager.initBoard(boardEl);
     this.restoreScrollState(boardEl, scrollState);
   }

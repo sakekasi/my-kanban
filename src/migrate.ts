@@ -15,7 +15,7 @@ import {
 
 /**
  * One legacy view found in a `.base` file: which file, its index in the
- * `views` array, its display name, and whether it carries Base Board-specific
+ * `views` array, its display name, and whether it carries My Kanban-specific
  * config (which makes it a confident match vs. a possibly-native Kanban).
  */
 interface LegacyView {
@@ -105,7 +105,7 @@ class MigrateModal extends Modal {
   constructor(app: App, legacy: LegacyView[]) {
     super(app);
     this.legacy = legacy;
-    // Pre-select the confident matches (they carry Base Board config); leave
+    // Pre-select the confident matches (they carry My Kanban config); leave
     // the ambiguous ones for the user to opt in.
     this.selected = new Set(legacy.filter((v) => v.confident));
   }
@@ -117,7 +117,7 @@ class MigrateModal extends Modal {
       text:
         `Found ${this.legacy.length} view(s) using the old "type: kanban" id. ` +
         `Obsidian 1.14 uses that id for its native Kanban, so these will only ` +
-        `render as Base Board once changed to "type: base-board". ` +
+        `render as My Kanban once changed to "type: my-kanban". ` +
         `Ticked views will be migrated; untick any that should stay a native ` +
         `Bases Kanban.`,
     });
@@ -127,8 +127,8 @@ class MigrateModal extends Modal {
         .setName(`${v.name} — ${v.file.path}`)
         .setDesc(
           v.confident
-            ? "Has Base Board settings — almost certainly a Base Board board."
-            : "No Base Board settings found — could be a native Kanban. Verify before migrating.",
+            ? "Has My Kanban settings — almost certainly a My Kanban board."
+            : "No My Kanban settings found — could be a native Kanban. Verify before migrating.",
         );
       setting.addToggle((t) =>
         t.setValue(this.selected.has(v)).onChange((on) => {
@@ -153,7 +153,7 @@ class MigrateModal extends Modal {
             }
             const n = await migrateViews(this.app, chosen);
             new Notice(
-              `Migrated ${n} view(s) to "type: base-board". Reopen affected boards to see them.`,
+              `Migrated ${n} view(s) to "type: my-kanban". Reopen affected boards to see them.`,
             );
             this.close();
           }),

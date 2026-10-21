@@ -217,7 +217,7 @@ export class CardManager {
         if (!filePath) return;
         this.view.app.workspace.trigger("hover-link", {
           event: evt,
-          source: "base-board",
+          source: "my-kanban",
           hoverParent: this.view,
           targetEl: cardEl,
           linktext: filePath,

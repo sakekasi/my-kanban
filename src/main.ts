@@ -11,18 +11,36 @@ import { sanitizeFilename, VIEW_TYPE } from "./constants";
 import { CreateBoardModal, BoardConfig } from "./modals";
 import { updateBaseFolderReferences } from "./folder-rename";
 import { runLegacyViewMigration } from "./migrate";
+import { PluginFeedback } from "./feedback/plugin-feedback";
+import { DEFAULT_MCP_PORT } from "./feedback/mcp-server";
+import { MyKanbanSettingTab } from "./settings-tab";
 
 /** Per-base column configuration */
 export interface ColumnConfig {
   columns: string[];
 }
 
+export interface FeedbackSettings {
+  enabled: boolean;
+  /** Vault folder holding the #claude feedback notes. */
+  folder: string;
+  port: number;
+}
+
 export interface PluginData {
   columnConfigs: Record<string, ColumnConfig>;
+  feedback: FeedbackSettings;
 }
+
+const DEFAULT_FEEDBACK: FeedbackSettings = {
+  enabled: false,
+  folder: "claude-feedback",
+  port: DEFAULT_MCP_PORT,
+};
 
 const DEFAULT_DATA: PluginData = {
   columnConfigs: {},
+  feedback: DEFAULT_FEEDBACK,
 };
 
 // ---------------------------------------------------------------------------
@@ -31,6 +49,7 @@ const DEFAULT_DATA: PluginData = {
 
 export default class BaseBoardPlugin extends Plugin {
   data_: PluginData = DEFAULT_DATA;
+  readonly feedback = new PluginFeedback(this);
 
   /** Folder rename mappings collected during one rename burst, pending flush. */
   private pendingFolderRenames: Array<{ oldPath: string; newPath: string }> =
@@ -47,7 +66,7 @@ export default class BaseBoardPlugin extends Plugin {
     // sharing the id made the two mutually exclusive (last registration wins).
     // See #62. `name` is the human label shown in the view picker.
     this.registerBasesView(VIEW_TYPE, {
-      name: "Base Board",
+      name: "My Kanban",
       icon: "lucide-kanban",
       factory: (controller: QueryController, containerEl: HTMLElement) =>
         new KanbanView(controller, containerEl, this),
@@ -67,8 +86,8 @@ export default class BaseBoardPlugin extends Plugin {
 
     // -- Command: Migrate legacy boards ---------------------------------------
     // Boards created before the #62 rename serialize `type: kanban`, which now
-    // resolves to Obsidian's native Kanban instead of Base Board. This scans
-    // for them and, on confirmation, rewrites them to `type: base-board`.
+    // resolves to Obsidian's native Kanban instead of My Kanban. This scans
+    // for them and, on confirmation, rewrites them to `type: my-kanban`.
     // Confirmation is required because a `type: kanban` view can legitimately
     // be a NATIVE Kanban post-1.14 — a blind rewrite would hijack those.
     this.addCommand({
@@ -77,6 +96,15 @@ export default class BaseBoardPlugin extends Plugin {
       callback: () => {
         void runLegacyViewMigration(this.app);
       },
+    });
+
+    // -- Feedback for Claude Code (off unless enabled in settings) -----------
+    this.feedback.onload();
+    this.addSettingTab(new MyKanbanSettingTab(this.app, this));
+    this.addCommand({
+      id: "toggle-feedback-mode",
+      name: "Toggle feedback mode (comment for Claude Code)",
+      callback: () => this.feedback.toggleActive(),
     });
 
     // -- Keep board filters in sync when their folder is renamed/moved --------
@@ -88,6 +116,7 @@ export default class BaseBoardPlugin extends Plugin {
   }
 
   onunload() {
+    void this.feedback.dispose();
     if (this.folderRenameFlushTimer !== null) {
       window.clearTimeout(this.folderRenameFlushTimer);
     }
@@ -150,7 +179,7 @@ export default class BaseBoardPlugin extends Plugin {
         }
       } catch (err) {
         console.error(
-          `Base Board: failed to update folder references in "${baseFile.path}"`,
+          `My Kanban: failed to update folder references in "${baseFile.path}"`,
           err,
         );
       }
@@ -283,6 +312,11 @@ export default class BaseBoardPlugin extends Plugin {
     const saved = (await this.loadData()) as PluginData | null | undefined;
     this.data_ = Object.assign({}, DEFAULT_DATA, saved ?? {});
     if (!this.data_.columnConfigs) this.data_.columnConfigs = {};
+    this.data_.feedback = Object.assign(
+      {},
+      DEFAULT_FEEDBACK,
+      this.data_.feedback ?? {},
+    );
   }
 
   async savePluginData(): Promise<void> {

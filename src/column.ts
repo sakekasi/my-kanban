@@ -10,7 +10,7 @@ import {
 import { KanbanView } from "./kanban-view";
 import { InputModal } from "./modals";
 import { NO_VALUE_COLUMN } from "./constants";
-import { ColorPickerModal } from "./tags";
+import { ColorPickerModal, ColumnTagModal } from "./tags";
 import { WipLimitModal } from "./modals";
 import { generateOrderKey, isOrderKey, OrderValue } from "./order";
 
@@ -79,6 +79,11 @@ export class ColumnManager {
     if (wipLimit !== null && entries.length > wipLimit) {
       columnEl.addClass("base-board-column--wip-overflow");
     }
+
+    columnEl.classList.toggle(
+      "base-board-column--tagged",
+      !!this.view.getColumnTag(columnName),
+    );
 
     const columnColor = this.view.getColumnColor(columnName);
     if (columnColor) {
@@ -290,6 +295,20 @@ export class ColumnManager {
           ).open();
         });
     });
+
+    if (!isNoValue) {
+      const currentTag = this.view.getColumnTag(columnName);
+      menu.addItem((item) => {
+        item
+          .setTitle(currentTag ? `Column tag: ${currentTag}` : "Set column tag")
+          .setIcon("lucide-tag")
+          .onClick(() => {
+            new ColumnTagModal(this.view.app, currentTag ?? "", (tag) =>
+              this.view.setColumnTag(columnName, tag),
+            ).open();
+          });
+      });
+    }
 
     const currentWipLimit = this.view.getWipLimit(columnName);
     menu.addItem((item) => {

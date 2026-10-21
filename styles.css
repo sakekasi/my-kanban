@@ -118,6 +118,14 @@
   );
 }
 
+.base-board-column.base-board-column--tagged[style*="--column-color"] {
+  background-color: color-mix(
+    in srgb,
+    var(--column-color) 14%,
+    var(--background-secondary)
+  );
+}
+
 .base-board-column[style*="--column-color"] .base-board-column-count {
   background-color: color-mix(
     in srgb,
@@ -860,6 +868,22 @@
   text-shadow: none;
 }
 
+.base-board-filter-pill[draggable="true"] {
+  cursor: grab;
+}
+
+.base-board-column-header.base-board-card--tag-drop {
+  outline: 2px dashed var(--interactive-accent);
+  outline-offset: -2px;
+  border-radius: var(--radius-s);
+}
+
+.base-board-card.base-board-card--tag-drop {
+  outline: 2px dashed var(--interactive-accent);
+  outline-offset: 2px;
+  background-color: var(--background-modifier-hover);
+}
+
 .base-board-card-tag.base-board-card-tag-light {
   color: #ffffff;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
@@ -1021,4 +1045,300 @@
 .is-phone .base-board-card-edit-btn,
 .is-tablet .base-board-card-edit-btn {
   opacity: 0.6;
+}
+
+/* ==========================================================================
+   Feedback for Claude Code — Claude column and feedback mode overlay
+   ========================================================================== */
+
+.my-kanban-claude-column {
+  --claude-orange: #d97757;
+  flex: 0 0 280px;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--background-secondary);
+  border-radius: var(--radius-m);
+  border: 1px solid var(--background-modifier-border);
+  border-top: 3px solid var(--claude-orange);
+}
+
+.my-kanban-claude-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.my-kanban-claude-icon {
+  display: flex;
+  color: var(--claude-orange);
+}
+
+.my-kanban-claude-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.my-kanban-claude-title {
+  font-weight: var(--font-semibold);
+  flex: 1 1 auto;
+}
+
+.my-kanban-claude-comment-btn.is-active {
+  color: #d97757;
+  background-color: var(--background-modifier-hover);
+}
+
+.my-kanban-claude-cards {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.my-kanban-claude-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.my-kanban-claude-section-title {
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0 2px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.my-kanban-claude-section-title:hover {
+  color: var(--text-normal);
+}
+
+.my-kanban-claude-disclosure {
+  display: flex;
+}
+
+.my-kanban-claude-disclosure svg {
+  width: 12px;
+  height: 12px;
+}
+
+.my-kanban-claude-card {
+  background-color: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-left: 3px solid var(--claude-orange);
+  border-radius: var(--radius-s);
+  padding: 8px 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.my-kanban-claude-card:hover {
+  box-shadow: var(--shadow-s);
+}
+
+.my-kanban-claude-card .base-board-card-title {
+  white-space: pre-wrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.my-kanban-claude-card.is-done {
+  opacity: 0.65;
+}
+
+.my-kanban-claude-card.is-done .base-board-card-title {
+  text-decoration: line-through;
+}
+
+.my-kanban-claude-anchor {
+  font-size: 10px;
+  color: var(--text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.my-kanban-claude-resolution {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  white-space: pre-wrap;
+}
+
+.my-kanban-feedback-target {
+  outline: 2px solid #d97757;
+  outline-offset: 2px;
+}
+
+.my-kanban-feedback-host {
+  position: relative;
+}
+
+.my-kanban-feedback-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  cursor: crosshair;
+  background-color: rgba(217, 119, 87, 0.04);
+  box-shadow: inset 0 0 0 2px #d97757;
+}
+
+.my-kanban-feedback-overlay.is-pencil {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='M2 18l2-6L14 2l4 4L8 16z' fill='%23d97757' stroke='white'/%3E%3C/svg%3E") 2 18, crosshair;
+}
+
+/* Capture hides the feedback chrome but keeps pencil strokes in the shot. */
+.my-kanban-feedback-overlay.is-capturing {
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.my-kanban-feedback-overlay.is-capturing > :not(.my-kanban-feedback-drawing) {
+  visibility: hidden;
+}
+
+.my-kanban-feedback-drawing {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.my-kanban-feedback-drawing polyline {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.my-kanban-feedback-banner {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: var(--radius-l);
+  background-color: #d97757;
+  color: #ffffff;
+  font-size: var(--font-ui-smaller);
+  cursor: default;
+  white-space: nowrap;
+}
+
+.my-kanban-feedback-banner button {
+  height: auto;
+  padding: 2px 8px;
+  font-size: var(--font-ui-smaller);
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.15);
+  box-shadow: none;
+}
+
+.my-kanban-feedback-banner button.mod-cta {
+  color: #d97757;
+  background-color: #ffffff;
+}
+
+.my-kanban-feedback-tools {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-m);
+  background-color: rgba(0, 0, 0, 0.15);
+}
+
+.my-kanban-feedback-tools button {
+  background-color: transparent;
+}
+
+.my-kanban-feedback-tools button.is-active {
+  color: #d97757;
+  background-color: #ffffff;
+}
+
+.my-kanban-feedback-highlight {
+  position: absolute;
+  display: none;
+  border: 2px dashed #d97757;
+  border-radius: var(--radius-s);
+  background-color: rgba(217, 119, 87, 0.08);
+  pointer-events: none;
+}
+
+.my-kanban-feedback-highlight.is-visible {
+  display: block;
+}
+
+.my-kanban-feedback-highlight::after {
+  content: attr(data-label);
+  position: absolute;
+  bottom: 100%;
+  left: -2px;
+  margin-bottom: 2px;
+  padding: 1px 6px;
+  border-radius: var(--radius-s);
+  background-color: #d97757;
+  color: #ffffff;
+  font-size: 10px;
+  white-space: nowrap;
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.my-kanban-feedback-highlight[data-label=""]::after {
+  display: none;
+}
+
+.my-kanban-feedback-popover {
+  position: absolute;
+  width: 300px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: default;
+  background-color: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-l);
+}
+
+.my-kanban-feedback-popover-anchor {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.my-kanban-feedback-popover textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.my-kanban-feedback-popover-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
 }
