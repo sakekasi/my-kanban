@@ -1058,10 +1058,40 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  position: relative;
   background-color: var(--background-secondary);
-  border-radius: var(--radius-m);
-  border: 1px solid var(--background-modifier-border);
-  border-top: 3px solid var(--claude-orange);
+}
+
+/* Hand-drawn pencil outline (src/feedback/sketchy.ts) in place of solid borders. */
+.my-kanban-sketchy-outline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.my-kanban-sketchy-stroke {
+  fill: none;
+  stroke: var(--claude-orange);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.my-kanban-sketchy-stroke.is-second {
+  stroke-width: 0.9;
+  opacity: 0.55;
+}
+
+.my-kanban-claude-column > .my-kanban-sketchy-outline .my-kanban-sketchy-stroke {
+  stroke-width: 2;
+}
+
+.my-kanban-claude-card.is-done .my-kanban-sketchy-stroke {
+  stroke: var(--text-faint);
 }
 
 .my-kanban-claude-header {
@@ -1069,7 +1099,8 @@
   align-items: center;
   gap: 6px;
   padding: 10px 12px;
-  border-bottom: 1px solid var(--background-modifier-border);
+  border-bottom: 1.5px dashed color-mix(in srgb, var(--claude-orange) 45%, transparent);
+  margin: 0 6px;
 }
 
 .my-kanban-claude-icon {
@@ -1095,7 +1126,7 @@
 .my-kanban-claude-cards {
   flex: 1 1 auto;
   overflow-y: auto;
-  padding: 8px;
+  padding: 10px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1135,10 +1166,8 @@
 }
 
 .my-kanban-claude-card {
+  position: relative;
   background-color: var(--background-primary);
-  border: 1px solid var(--background-modifier-border);
-  border-left: 3px solid var(--claude-orange);
-  border-radius: var(--radius-s);
   padding: 8px 10px;
   cursor: pointer;
   display: flex;
@@ -1146,8 +1175,8 @@
   gap: 4px;
 }
 
-.my-kanban-claude-card:hover {
-  box-shadow: var(--shadow-s);
+.my-kanban-claude-card:hover .my-kanban-sketchy-stroke {
+  stroke-width: 2.2;
 }
 
 .my-kanban-claude-card .base-board-card-title {

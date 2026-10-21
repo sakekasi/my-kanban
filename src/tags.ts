@@ -244,7 +244,11 @@ export class Tags {
         pill.addClass("is-active");
       }
 
-      setTooltip(pill, "Click to filter · Drag onto a card to add, or a column header to tag the column · Right-click to change color");
+      setTooltip(
+        pill,
+        "Click to filter · Drag onto a card to add, or a column header to tag the column · Right-click to change color",
+        { delay: 0 },
+      );
 
       pill.addEventListener("contextmenu", (e) => {
         e.preventDefault();

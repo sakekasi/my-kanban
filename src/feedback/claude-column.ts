@@ -2,6 +2,7 @@ import { setIcon, setTooltip } from "obsidian";
 import type { KanbanView } from "../kanban-view";
 import { CLAUDE_ORANGE, CLAUDE_TAG } from "../constants";
 import { FeedbackComment, FeedbackStatus } from "./types";
+import { addSketchyOutline, seedFromId } from "./sketchy";
 
 const SECTION_LABELS: Record<FeedbackStatus, string> = {
   open: "Open",
@@ -28,6 +29,7 @@ export function renderClaudeColumn(
     .filter((c) => !c.anchor.boardPath || c.anchor.boardPath === boardPath);
 
   const columnEl = boardEl.createDiv({ cls: "my-kanban-claude-column" });
+  addSketchyOutline(columnEl, seedFromId(boardPath ?? "claude-column"));
   const headerEl = columnEl.createDiv({ cls: "my-kanban-claude-header" });
   setIcon(headerEl.createSpan({ cls: "my-kanban-claude-icon" }), "lucide-sparkles");
   headerEl.createSpan({ cls: "my-kanban-claude-title", text: "Claude" });
@@ -93,6 +95,7 @@ function renderClaudeCard(
     cls: `my-kanban-claude-card is-${comment.status}`,
   });
   cardEl.dataset.feedbackId = comment.id;
+  addSketchyOutline(cardEl, seedFromId(comment.id));
 
   const tagRow = cardEl.createDiv({ cls: "base-board-tag-container" });
   const tagEl = tagRow.createSpan({
