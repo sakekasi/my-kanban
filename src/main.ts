@@ -104,6 +104,7 @@ export default class BaseBoardPlugin extends Plugin {
     this.addCommand({
       id: "toggle-feedback-mode",
       name: "Toggle feedback mode (comment for Claude Code)",
+      hotkeys: [{ modifiers: ["Mod", "Alt"], key: "c" }],
       callback: () => this.feedback.toggleActive(),
     });
 

@@ -576,23 +576,64 @@ export class CardManager {
     menu.showAtPosition({ x: rect.right, y: rect.bottom });
   }
 
-  private startCardRename(titleEl: HTMLElement, file: TFile): void {
+  /**
+   * Re-opens the inline editor that is open right now (if any) after a
+   * re-render, with its current text. Set while an editor is open.
+   */
+  private ephemeral: (() => (() => void) | null) | null = null;
+
+  /** Snapshot the open inline editor so it can be re-opened after a render. */
+  public captureEphemeral(): (() => void) | null {
+    return this.ephemeral?.() ?? null;
+  }
+
+  /** Blur commits, except while feedback mode freezes the board. */
+  private onBlurUnlessFrozen(input: HTMLElement, fn: () => void): void {
+    input.addEventListener("blur", () => {
+      if (this.view.feedbackOverlay.active) return;
+      fn();
+    });
+  }
+
+  private startCardRename(
+    titleEl: HTMLElement,
+    file: TFile,
+    initialValue?: string,
+  ): void {
     const titleSpan = titleEl.querySelector("span");
     if (!titleSpan) return;
 
-    const input = titleEl.createEl("input");
-    input.type = "text";
-    input.value = file.basename;
-    input.className = "base-board-card-rename-input";
+    const input = titleEl.createEl("textarea", {
+      cls: "base-board-card-rename-input",
+      attr: { rows: "1" },
+    });
+    input.value = initialValue ?? file.basename;
+    autoGrow(input);
 
     titleSpan.remove();
     input.focus();
-    input.select();
+    if (initialValue === undefined) input.select();
+
+    const path = file.path;
+    this.ephemeral = () => {
+      const value = input.value;
+      return () => {
+        const cardEl = Array.from(
+          this.view.containerEl.querySelectorAll<HTMLElement>(
+            ".base-board-card",
+          ),
+        ).find((el) => el.dataset.filePath === path);
+        const el = cardEl?.querySelector<HTMLElement>(".base-board-card-title");
+        if (!el) return;
+        this.startCardRename(el, file, value);
+      };
+    };
 
     let committed = false;
     const commit = async () => {
       if (committed) return;
       committed = true;
+      this.ephemeral = null;
       const newName = input.value.trim();
       if (newName && newName !== file.basename) {
         const newPath = file.path.replace(
@@ -616,18 +657,18 @@ export class CardManager {
       } else if (e.key === "Escape") {
         e.preventDefault();
         committed = true;
+        this.ephemeral = null;
         this.view.scheduleRender();
       }
     });
-    input.addEventListener("blur", () => {
-      void commit();
-    });
+    this.onBlurUnlessFrozen(input, () => void commit());
   }
 
   public startInlineCardCreation(
     btnEl: HTMLElement,
     columnName: string,
     targetOrder: OrderValue,
+    initialValue = "",
   ): void {
     // Find the cards list for this column.
     // The trigger button may be in the header OR in the footer, so we walk
@@ -651,16 +692,35 @@ export class CardManager {
       cardsEl.scrollTop = cardsEl.scrollHeight;
     }
 
-    const input = inputWrapper.createEl("input", {
+    const input = inputWrapper.createEl("textarea", {
       cls: "base-board-add-card-input",
-      attr: { type: "text", placeholder: "Card title…" },
+      attr: { rows: "1", placeholder: "Card title…" },
     });
+    input.value = initialValue;
+    autoGrow(input);
     input.focus();
+
+    this.ephemeral = () => {
+      const value = input.value;
+      return () => {
+        const colEl = Array.from(
+          this.view.containerEl.querySelectorAll<HTMLElement>(
+            ".base-board-column",
+          ),
+        ).find((el) => el.dataset.columnName === columnName);
+        const btn = colEl?.querySelector<HTMLElement>(
+          ".base-board-column-add-card",
+        );
+        if (!btn) return;
+        this.startInlineCardCreation(btn, columnName, targetOrder, value);
+      };
+    };
 
     let committed = false;
     const commit = async () => {
       if (committed) return;
       committed = true;
+      this.ephemeral = null;
       const name = input.value.trim();
       inputWrapper.remove();
       btnEl.classList.remove("base-board-hidden");
@@ -676,13 +736,12 @@ export class CardManager {
       } else if (e.key === "Escape") {
         e.preventDefault();
         committed = true;
+        this.ephemeral = null;
         inputWrapper.remove();
         btnEl.classList.remove("base-board-hidden");
       }
     });
-    input.addEventListener("blur", () => {
-      void commit();
-    });
+    this.onBlurUnlessFrozen(input, () => void commit());
   }
 
   private async createNewCard(
@@ -903,4 +962,22 @@ export class CardManager {
     cardEl.prepend(thumbEl);
     cardEl.addClass("base-board-card--has-thumbnail");
   }
+}
+
+/**
+ * Wraps long titles instead of scrolling sideways. Titles become filenames,
+ * so newlines (typed or pasted) collapse to spaces; Enter still commits.
+ */
+function autoGrow(input: HTMLTextAreaElement): void {
+  const fit = () => {
+    input.style.height = "auto";
+    input.style.height = `${input.scrollHeight}px`;
+  };
+  input.addEventListener("input", () => {
+    if (input.value.includes("\n")) {
+      input.value = input.value.replace(/\s*\n\s*/g, " ");
+    }
+    fit();
+  });
+  window.requestAnimationFrame(fit);
 }

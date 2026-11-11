@@ -73,6 +73,8 @@ export class KanbanView extends BasesView implements HoverParent {
   private isFirstRender = true;
   /** Debounce timer for render calls. */
   private renderTimer: number | null = null;
+  /** A render was requested while feedback mode froze the board. */
+  private pendingFrozenRender = false;
   /** Local drop intent retained until Bases publishes the matching groups. */
   private optimisticMoves = new Map<string, string>();
   private optimisticColumnOrders = new Map<string, string[]>();
@@ -945,11 +947,28 @@ export class KanbanView extends BasesView implements HoverParent {
 
   /** Debounced render — coalesces multiple calls into one. */
   public scheduleRender(): void {
+    // Frozen while feedback mode is up, so transient UI (an in-progress
+    // new-card textarea, a rename) survives for comments and screenshots.
+    if (this.feedbackOverlay?.active) {
+      this.pendingFrozenRender = true;
+      return;
+    }
     if (this.renderTimer) window.clearTimeout(this.renderTimer);
     this.renderTimer = window.setTimeout(() => {
       this.renderTimer = null;
       this.render();
     }, 50);
+  }
+
+  /** Run the render deferred while frozen, keeping any open inline editor. */
+  public flushDeferredRender(): void {
+    if (!this.pendingFrozenRender) return;
+    this.pendingFrozenRender = false;
+    const restore = this.cardManager.captureEphemeral();
+    if (this.renderTimer) window.clearTimeout(this.renderTimer);
+    this.renderTimer = null;
+    this.render();
+    restore?.();
   }
 
   private getCardSourceColumn(filePath: string): string | null {

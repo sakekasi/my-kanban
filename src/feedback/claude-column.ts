@@ -80,6 +80,8 @@ export function renderFeedbackButton(
   setIcon(commentBtn, "lucide-message-square-plus");
   setTooltip(commentBtn, "Comment on this board (feedback mode)");
   commentBtn.toggleClass("is-active", view.feedbackOverlay.active);
+  // Keep focus where it is, so an open inline editor isn't blurred away.
+  commentBtn.addEventListener("mousedown", (e) => e.preventDefault());
   commentBtn.addEventListener("click", () => {
     view.feedbackOverlay.toggle();
     commentBtn.toggleClass("is-active", view.feedbackOverlay.active);

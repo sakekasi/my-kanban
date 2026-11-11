@@ -41,6 +41,9 @@ export class FeedbackOverlay {
   private activeStroke: { points: Stroke; line: SVGPolylineElement } | null =
     null;
 
+  /** Focused board element on enter (e.g. a new-card textarea). */
+  private restoreFocusEl: HTMLElement | null = null;
+
   constructor(
     private view: KanbanView,
     private store: FeedbackStore,
@@ -58,6 +61,11 @@ export class FeedbackOverlay {
   enter(): void {
     if (this.active) return;
     const container = this.view.containerEl;
+    const focused = document.activeElement;
+    this.restoreFocusEl =
+      focused instanceof HTMLElement && container.contains(focused)
+        ? focused
+        : null;
     container.addClass("my-kanban-feedback-host");
     const overlayEl = container.createDiv({ cls: "my-kanban-feedback-overlay" });
     const drawingEl = document.createElementNS(SVG_NS, "svg");
@@ -84,6 +92,9 @@ export class FeedbackOverlay {
 
   exit(): void {
     if (!this.overlayEl) return;
+    // Render while still frozen so removing the old editor's textarea can't
+    // fire a committing blur; the editor is re-opened with its text.
+    this.view.flushDeferredRender();
     window.removeEventListener("keydown", this.onKeyDown, true);
     this.overlayEl.remove();
     this.overlayEl = null;
@@ -95,6 +106,9 @@ export class FeedbackOverlay {
     this.strokes = [];
     this.activeStroke = null;
     this.view.containerEl.removeClass("my-kanban-feedback-host");
+    const restore = this.restoreFocusEl;
+    this.restoreFocusEl = null;
+    if (restore?.isConnected) restore.focus();
   }
 
   /** Tool switcher, hint and (with strokes drawn) the pencil's actions. */
