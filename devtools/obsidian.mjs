@@ -73,13 +73,16 @@ function build() {
 	if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
-function copyPluginFiles(vault) {
-	const target = path.join(vault, ".obsidian", "plugins", manifest.id);
+// Copy the built files (following symlinks such as main.js -> build/main.js).
+function copyPluginFiles(target) {
 	fs.mkdirSync(target, { recursive: true });
 	for (const file of ["main.js", "manifest.json", "styles.css"]) {
 		const source = path.join(root, config.pluginDir ?? ".", file);
-		if (fs.existsSync(source)) fs.copyFileSync(source, path.join(target, file));
+		const destination = path.join(target, file);
+		fs.rmSync(destination, { force: true });
+		if (fs.existsSync(source)) fs.copyFileSync(source, destination);
 	}
+	return target;
 }
 
 async function waitForObsidian(timeoutMs = 90_000) {
@@ -148,7 +151,7 @@ async function start() {
 		installerVersion: config.installerVersion ?? "latest",
 		vault: path.join(root, config.vault ?? "dev-vault"),
 		copy: true,
-		plugins: [path.join(root, config.pluginDir ?? "."), ...(config.extraPlugins ?? [])],
+		plugins: [copyPluginFiles(path.join(stateDir, "plugin")), ...(config.extraPlugins ?? [])],
 		args,
 		spawnOptions: { detached: true, stdio: ["ignore", out, out], env: { ...process.env, DISPLAY: display } },
 	});
@@ -198,7 +201,7 @@ async function reload() {
 	const state = readState();
 	if (!state) throw new Error("Not running. Use start.");
 	build();
-	copyPluginFiles(state.vault);
+	copyPluginFiles(path.join(state.vault, ".obsidian", "plugins", manifest.id));
 	const id = JSON.stringify(manifest.id);
 	await evaluate(`(async () => { await app.plugins.disablePlugin(${id}); await app.plugins.enablePlugin(${id}); return true; })()`);
 	console.log(`Reloaded ${manifest.id}.`);
