@@ -49,6 +49,11 @@ const alive = (pid) => {
 	}
 };
 
+// The DevTools endpoint is local; never send it through an HTTP(S) proxy.
+for (const key of ["NO_PROXY", "no_proxy"]) {
+	process.env[key] = [process.env[key], "127.0.0.1", "localhost"].filter(Boolean).join(",");
+}
+
 async function connect() {
 	const { chromium } = await import("playwright-core");
 	const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);

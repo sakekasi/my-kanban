@@ -13,7 +13,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
 		ca-certificates curl git xz-utils python3 sudo \
 		xvfb xauth libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libxss1 libxtst6 libsecret-1-0 \
-		libatk-bridge2.0-0t64 libdrm2 libxkbcommon0 fonts-liberation fonts-noto-color-emoji \
+		libatk-bridge2.0-0t64 libdrm2 libxkbcommon0 fonts-liberation fonts-inter fonts-noto-color-emoji \
 	&& rm -rf /var/lib/apt/lists/*
 
 RUN arch="$(dpkg --print-architecture | sed 's/amd64/x64/')" \
