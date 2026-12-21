@@ -1,0 +1,12 @@
+filters:
+  and:
+    - file.inFolder("Sample board/Tasks")
+views:
+  - type: my-kanban
+    name: Sample board
+    groupBy:
+      property: status
+      direction: DESC
+    order:
+      - file.name
+      - status

@@ -1,0 +1,59 @@
+# Publishes every push to main as a GitHub release, so the BRAT plugin on your
+# phone can install and auto-update the latest build. Versions look like
+# 1.2.3-dev.45 (manifest version + run number) so BRAT always sees a newer one.
+name: Dev release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dev-release
+  cancel-in-progress: true
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install
+        run: |
+          npm install -g pnpm@latest
+          if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile --config.strict-dep-builds=false; else npm ci; fi
+
+      - name: Build
+        run: eval "$(node -p 'require("./devtools/config.json").build')"
+
+      - name: Package
+        id: package
+        run: |
+          dir=$(node -p 'require("./devtools/config.json").pluginDir ?? "."')
+          version="$(node -p "require('./$dir/manifest.json').version")-dev.${GITHUB_RUN_NUMBER}"
+          mkdir release
+          node -e '
+            const fs = require("fs");
+            const m = JSON.parse(fs.readFileSync(process.argv[1] + "/manifest.json", "utf8"));
+            m.version = process.argv[2];
+            fs.writeFileSync("release/manifest.json", JSON.stringify(m, null, "\t") + "\n");
+          ' "$dir" "$version"
+          cp "$dir/main.js" release/
+          if [ -f "$dir/styles.css" ]; then cp "$dir/styles.css" release/; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.package.outputs.version }}" release/* \
+            --target "$GITHUB_SHA" \
+            --title "${{ steps.package.outputs.version }}" \
+            --notes "Dev build of $GITHUB_SHA. Install with BRAT: add this repo as a beta plugin."
