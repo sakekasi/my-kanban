@@ -1,0 +1,6 @@
+{
+  "build": "pnpm build",
+  "vault": "dev-vault",
+  "appVersion": "latest",
+  "openOnStart": "Sample board/Sample board.base"
+}

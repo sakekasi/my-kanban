@@ -1,0 +1,9 @@
+{
+  "name": "obsidian-devtools",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "obsidian-launcher": "^3.5.0",
+    "playwright-core": "^1.50.0"
+  }
+}

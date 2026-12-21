@@ -14,3 +14,7 @@ main.js
 
 # plugin settings (the vault writes them here through the plugin-folder link)
 data.json
+
+# headless Obsidian (devtools/obsidian.mjs)
+.obsidian-dev/
+.obsidian-cache/
