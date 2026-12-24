@@ -91,7 +91,7 @@ Search for **Base Board** in the Obsidian Community Plugins browser and click **
 
 1. Install the [BRAT](https://github.com/TfTHacker/obsidian42-brat) plugin.
 2. Go to **Settings → BRAT → Add Beta Plugin**.
-3. Enter `mderazon/obsidian-base-board` and click **Add Plugin**.
+3. Enter `sakekasi/my-kanban` and click **Add Plugin**.
 
 ## Development
 
