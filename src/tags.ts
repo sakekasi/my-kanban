@@ -5,7 +5,15 @@ import {
   CONFIG_KEY_TAG_COLORS,
   NO_VALUE_COLUMN,
 } from "./constants";
-import { App, Modal, TFile, setIcon, setTooltip, Setting } from "obsidian";
+import {
+  App,
+  Modal,
+  Platform,
+  TFile,
+  setIcon,
+  setTooltip,
+  Setting,
+} from "obsidian";
 import { TagEditModal } from "./tag-edit-modal";
 import { relativeLuminance } from "./color-utils";
 
@@ -222,7 +230,7 @@ export class Tags {
     for (const tag of tagsArray) {
       const pill = barEl.createSpan({ cls: "base-board-filter-pill" });
       pill.textContent = tag;
-      pill.draggable = true;
+      pill.draggable = !Platform.isMobile;
       pill.addEventListener("dragstart", (e) => {
         if (!e.dataTransfer) return;
         e.dataTransfer.effectAllowed = "copy";

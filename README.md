@@ -43,6 +43,12 @@ By default, card interaction respects native Obsidian conventions:
 
 You can customize the default click behavior (e.g. to always open in a floating modal, split pane, or new tab) via the board toolbar under the view options menu.
 
+### On a Phone or Tablet
+
+- **Hold, then drag** a card or a column header to move it. Drag to the screen edge to scroll to the next column.
+- **Hold and let go** to open the card or column menu. **Move to…** in the card menu sends the card to another column without dragging.
+- **Tap** a card to open its note.
+
 ### Card Ordering
 
 Base Board uses manual drag order so cards remain exactly where you place them. This order is stored in each note's `kanban_order` property and overrides the native Bases **Sort by** setting.
@@ -85,7 +91,7 @@ Search for **Base Board** in the Obsidian Community Plugins browser and click **
 
 1. Install the [BRAT](https://github.com/TfTHacker/obsidian42-brat) plugin.
 2. Go to **Settings → BRAT → Add Beta Plugin**.
-3. Enter `mderazon/obsidian-base-board` and click **Add Plugin**.
+3. Enter `sakekasi/my-kanban` and click **Add Plugin**.
 
 ## Development
 

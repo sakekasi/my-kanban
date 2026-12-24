@@ -12,6 +12,7 @@ import {
   Value,
   Keymap,
   Platform,
+  WorkspaceLeaf,
 } from "obsidian";
 import { KanbanView } from "./kanban-view";
 import { ORDER_PROPERTY, sanitizeFilename } from "./constants";
@@ -114,7 +115,7 @@ export class CardManager {
       if (cardEl.dataset.renderVersion === renderVersion) return;
       cardEl.innerHTML = "";
     } else {
-      cardEl.setAttr("draggable", "true");
+      cardEl.setAttr("draggable", String(!Platform.isMobile));
       cardEl.dataset.filePath = filePath;
       cardEl.dataset.columnName = columnName;
     }
@@ -214,7 +215,8 @@ export class CardManager {
       // Use mouseenter (not mouseover) — mouseover bubbles from every child element
       // and would re-trigger the preview on each chip/tag/title crossing.
       cardEl.addEventListener("mouseenter", (evt: MouseEvent) => {
-        if (!filePath) return;
+        // Taps fire mouseenter too, but there's no hover preview on mobile.
+        if (!filePath || Platform.isMobile) return;
         this.view.app.workspace.trigger("hover-link", {
           event: evt,
           source: "my-kanban",
@@ -551,6 +553,16 @@ export class CardManager {
         });
     });
 
+    const groupByProp = this.view.getGroupByProperty();
+    if (Platform.isMobile && groupByProp) {
+      menu.addItem((item) => {
+        item
+          .setTitle("Move to…")
+          .setIcon("lucide-arrow-right-left")
+          .onClick(() => this.showMoveMenu(anchorEl, file, groupByProp));
+      });
+    }
+
     menu.addSeparator();
 
     menu.addItem((item) => {
@@ -573,6 +585,30 @@ export class CardManager {
     });
 
     const rect = anchorEl.getBoundingClientRect();
+    menu.showAtPosition({ x: rect.right, y: rect.bottom });
+  }
+
+  /** Pick a column for one card, for when dragging across the board is a chore. */
+  private showMoveMenu(
+    anchorEl: HTMLElement,
+    file: TFile,
+    groupByProp: string,
+  ): void {
+    const current =
+      anchorEl.closest<HTMLElement>(".base-board-card")?.dataset.columnName;
+    const rect = anchorEl.getBoundingClientRect();
+    const menu = new Menu();
+    for (const col of this.view.getColumns()) {
+      menu.addItem((item) => {
+        item
+          .setTitle(col)
+          .setChecked(col === current)
+          .onClick(() => {
+            if (col === current) return;
+            void this.moveBatchToColumn([file.path], col, groupByProp);
+          });
+      });
+    }
     menu.showAtPosition({ x: rect.right, y: rect.bottom });
   }
 
@@ -613,6 +649,7 @@ export class CardManager {
     titleSpan.remove();
     input.focus();
     if (initialValue === undefined) input.select();
+    keepInView(input);
 
     const path = file.path;
     this.ephemeral = () => {
@@ -699,6 +736,7 @@ export class CardManager {
     input.value = initialValue;
     autoGrow(input);
     input.focus();
+    keepInView(input);
 
     this.ephemeral = () => {
       const value = input.value;
@@ -770,7 +808,22 @@ export class CardManager {
     };
 
     try {
+      const { workspace } = this.view.app;
+      const boardLeaf = workspace.getMostRecentLeaf();
+      const leavesBefore = new Set<WorkspaceLeaf>();
+      workspace.iterateAllLeaves((leaf) => void leavesBefore.add(leaf));
+
       await this.view.createFileForView(title, overrides);
+
+      // Phones have no room for Obsidian's new-note popover, so it opens a tab
+      // instead. The card already has its title: stay on the board.
+      if (!Platform.isPhone) return;
+      const opened: WorkspaceLeaf[] = [];
+      workspace.iterateRootLeaves((leaf) => {
+        if (!leavesBefore.has(leaf)) opened.push(leaf);
+      });
+      opened.forEach((leaf) => leaf.detach());
+      if (boardLeaf) workspace.setActiveLeaf(boardLeaf);
     } catch (err) {
       new Notice(`Failed to create card: ${String(err)}`);
     }
@@ -980,4 +1033,19 @@ function autoGrow(input: HTMLTextAreaElement): void {
     fit();
   });
   window.requestAnimationFrame(fit);
+}
+
+/**
+ * The on-screen keyboard shrinks the board after the input is focused, which
+ * can leave the input below the fold. Follow it for as long as it is open.
+ */
+function keepInView(input: HTMLTextAreaElement): void {
+  const cardsEl = input.closest(".base-board-cards");
+  if (!Platform.isMobile || !cardsEl) return;
+  const observer = new ResizeObserver(() => {
+    if (input.isConnected) input.scrollIntoView({ block: "nearest" });
+    else observer.disconnect();
+  });
+  observer.observe(cardsEl);
+  observer.observe(input);
 }
