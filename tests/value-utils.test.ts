@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { coerceColumnValue, isLinkableUrlValue } from "../src/value-utils";
+import {
+  coerceColumnValue,
+  findDoneColumn,
+  isLinkableUrlValue,
+} from "../src/value-utils";
 
 describe("coerceColumnValue", () => {
   it("keeps a real boolean type for checkbox columns", () => {
@@ -130,5 +134,16 @@ describe("isLinkableUrlValue", () => {
     // "javascript-app" scheme is a different scheme.
     expect(isLinkableUrlValue("javascript-app://open")).toBe(true);
     expect(isLinkableUrlValue("filesync://start")).toBe(true);
+  });
+});
+
+describe("findDoneColumn", () => {
+  it("matches the usual names in any case", () => {
+    expect(findDoneColumn(["todo", "doing", "done"])).toBe("done");
+    expect(findDoneColumn(["To Do", "Completed"])).toBe("Completed");
+  });
+
+  it("ignores names that only contain the word", () => {
+    expect(findDoneColumn(["todo", "not done", "done-ish"])).toBeNull();
   });
 });

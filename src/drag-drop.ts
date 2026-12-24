@@ -408,7 +408,7 @@ export class DragDropManager {
     const target = e.target as HTMLElement;
     if (
       target.closest(
-        "input, textarea, button, a, [role=button], .base-board-card-edit-btn, .base-board-column-add-card, .base-board-column-menu-btn",
+        "input, textarea, button, a, [role=button], .base-board-card-done-btn, .base-board-card-edit-btn, .base-board-column-add-card, .base-board-column-menu-btn",
       )
     ) {
       return;

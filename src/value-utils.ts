@@ -35,6 +35,11 @@ export function coerceColumnValue(
   return columnName;
 }
 
+/** The column that finished cards go to, if the board has one. */
+export function findDoneColumn(columns: string[]): string | null {
+  return columns.find((c) => /^(done|completed?)$/i.test(c.trim())) ?? null;
+}
+
 // Chip values that are a single URL (any scheme with an authority part, e.g.
 // https:// or a custom protocol like obsidian://) can render as clickable
 // links instead of plain text. The whole value must be the URL — no

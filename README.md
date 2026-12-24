@@ -48,6 +48,7 @@ You can customize the default click behavior (e.g. to always open in a floating 
 - **Hold, then drag** a card or a column header to move it. Drag to the screen edge to scroll to the next column.
 - **Hold and let go** to open the card or column menu. **Move to…** in the card menu sends the card to another column without dragging.
 - **Tap** a card to open its note.
+- **Tap the circle** next to a card's title to move it to the top of the "Done" (or "Completed") column. Tap again right away, or tap **Undo**, to take it back. On a finished card, the circle asks which column to move it to. Boards without such a column don't show the circle.
 
 ### Card Ordering
 

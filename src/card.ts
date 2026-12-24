@@ -88,8 +88,14 @@ const FILE_PROPS_TO_SKIP = new Set([
   "tags",
 ]);
 
+/** How long a ticked card stays put, so the tick is seen and can be untapped. */
+const DONE_DELAY_MS = 700;
+
 export class CardManager {
   private view: KanbanView;
+  /** Cards ticked but not moved yet. They move together after the last tap. */
+  private tickedPaths = new Set<string>();
+  private doneTimer: number | null = null;
 
   constructor(view: KanbanView) {
     this.view = view;
@@ -112,6 +118,7 @@ export class CardManager {
       cardEl.removeClass("base-board-card--dragging");
       cardEl.removeClass("base-board-card--drag-ghost");
       cardEl.removeClass("base-board-card--selected");
+      this.syncDoneButton(cardEl);
       if (cardEl.dataset.renderVersion === renderVersion) return;
       cardEl.innerHTML = "";
     } else {
@@ -306,6 +313,7 @@ export class CardManager {
       }
     }
     titleEl.createSpan({ text: cardTitle });
+    this.renderDoneButton(cardEl, titleEl, filePath);
 
     // ---- Edit button (visible on hover) ----
     const editBtn = cardEl.createDiv({ cls: "base-board-card-edit-btn" });
@@ -443,7 +451,130 @@ export class CardManager {
       visibleProperties,
       tags,
       tagColors: this.view.tags.getColors(),
+      hasDoneButton: this.hasDoneButton(),
     });
+  }
+
+  // ---------------------------------------------------------------------------
+  //  Done button (mobile)
+  // ---------------------------------------------------------------------------
+
+  private hasDoneButton(): boolean {
+    return Platform.isMobile && this.view.getDoneColumn() !== null;
+  }
+
+  private renderDoneButton(
+    cardEl: HTMLElement,
+    titleEl: HTMLElement,
+    filePath: string,
+  ): void {
+    if (!this.hasDoneButton()) return;
+    titleEl.addClass("base-board-card-title--has-done-btn");
+    const btn = titleEl.createDiv({
+      cls: "base-board-card-done-btn",
+      attr: { role: "checkbox", "aria-label": "Done" },
+    });
+    setIcon(btn.createDiv({ cls: "base-board-card-done-circle" }), "lucide-check");
+    this.syncDoneButton(cardEl);
+
+    btn.addEventListener("click", (e: MouseEvent) => {
+      e.stopPropagation(); // Don't open the note
+      if (cardEl.dataset.columnName === this.view.getDoneColumn()) {
+        // Where a finished card came from isn't recorded, so ask.
+        const file = this.view.app.vault.getAbstractFileByPath(filePath);
+        const groupByProp = this.view.getGroupByProperty();
+        if (file instanceof TFile && groupByProp) {
+          this.showMoveMenu(btn, file, groupByProp);
+        }
+        return;
+      }
+      if (!this.tickedPaths.delete(filePath)) this.tickedPaths.add(filePath);
+      this.syncDoneButton(cardEl);
+      navigator.vibrate?.(10);
+
+      if (this.doneTimer !== null) window.clearTimeout(this.doneTimer);
+      this.doneTimer = window.setTimeout(() => {
+        this.doneTimer = null;
+        void this.moveTickedToDone();
+      }, DONE_DELAY_MS);
+    });
+  }
+
+  private syncDoneButton(cardEl: HTMLElement): void {
+    const btn = cardEl.querySelector(".base-board-card-done-btn");
+    if (!btn) return;
+    const done =
+      this.tickedPaths.has(cardEl.dataset.filePath ?? "") ||
+      cardEl.dataset.columnName === this.view.getDoneColumn();
+    btn.setAttribute("aria-checked", String(done));
+  }
+
+  private async moveTickedToDone(): Promise<void> {
+    const paths = Array.from(this.tickedPaths);
+    const doneColumn = this.view.getDoneColumn();
+    const groupByProp = this.view.getGroupByProperty();
+    if (paths.length === 0) return;
+
+    // Everything a move can change, for Undo.
+    const keys = [groupByProp ?? "", ORDER_PROPERTY, "tags", "tag"];
+    const before = new Map<TFile, Record<string, unknown>>();
+    try {
+      if (!doneColumn || !groupByProp) return;
+      for (const path of paths) {
+        const file = this.view.app.vault.getAbstractFileByPath(path);
+        if (!(file instanceof TFile)) continue;
+        const fm = this.view.app.metadataCache.getFileCache(file)?.frontmatter;
+        before.set(
+          file,
+          Object.fromEntries(keys.map((key) => [key, fm?.[key] as unknown])),
+        );
+      }
+      await this.moveToColumn(paths, doneColumn, groupByProp, true);
+    } catch (err) {
+      new Notice(`Could not mark as done: ${String(err)}`);
+      this.view.scheduleRender();
+      return;
+    } finally {
+      for (const path of paths) this.tickedPaths.delete(path);
+    }
+
+    if (before.size === 0) return;
+    const [first] = before.keys();
+    const message = createFragment((el) => {
+      el.createSpan({
+        text:
+          before.size === 1
+            ? `Done: ${first.basename}`
+            : `${before.size} cards done`,
+      });
+      el.createEl("button", { text: "Undo", cls: "base-board-undo-btn" })
+        .addEventListener("click", () => void this.restoreCards(before));
+    });
+    new Notice(message, 6000);
+  }
+
+  private async restoreCards(
+    before: Map<TFile, Record<string, unknown>>,
+  ): Promise<void> {
+    try {
+      await this.view.applyBatchUpdate(async () => {
+        await Promise.all(
+          Array.from(before, ([file, saved]) =>
+            this.view.app.fileManager.processFrontMatter(
+              file,
+              (fm: Record<string, unknown>) => {
+                for (const [key, value] of Object.entries(saved)) {
+                  if (value === undefined) delete fm[key];
+                  else fm[key] = value;
+                }
+              },
+            ),
+          ),
+        );
+      });
+    } catch (err) {
+      new Notice(`Could not undo: ${String(err)}`);
+    }
   }
 
   /** Create a single chip span with label + value inside the given parent. */
@@ -937,11 +1068,26 @@ export class CardManager {
     targetColumn: string,
     groupByProp: string,
   ): Promise<void> {
+    await this.moveToColumn(filePaths, targetColumn, groupByProp);
+    this.clearSelection();
+    new Notice(
+      `Moved ${filePaths.length} card${filePaths.length > 1 ? "s" : ""} to "${targetColumn}"`,
+    );
+  }
+
+  private async moveToColumn(
+    filePaths: string[],
+    targetColumn: string,
+    groupByProp: string,
+    toTop = false,
+  ): Promise<void> {
     const selected = new Set(filePaths);
-    const orderedPaths = this.view
+    const others = this.view
       .getOrderedPathsForColumn(targetColumn)
       .filter((path) => !selected.has(path));
-    orderedPaths.push(...filePaths);
+    const orderedPaths = toTop
+      ? [...filePaths, ...others]
+      : [...others, ...filePaths];
 
     await this.view.applyBatchUpdate(async () => {
       const updates = filePaths.map((fp) => {
@@ -957,10 +1103,6 @@ export class CardManager {
       await Promise.all(updates);
       await this.view.writeCardOrder(orderedPaths, filePaths);
     });
-    this.clearSelection();
-    new Notice(
-      `Moved ${filePaths.length} card${filePaths.length > 1 ? "s" : ""} to "${targetColumn}"`,
-    );
   }
 
   private getCardCoverSrc(file: TFile, coverPropName: string): string | null {
