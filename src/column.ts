@@ -94,7 +94,7 @@ export class ColumnManager {
 
     // ---- Header ----
     const headerEl = columnEl.createDiv({ cls: "base-board-column-header" });
-    headerEl.setAttr("draggable", "true");
+    headerEl.setAttr("draggable", String(!Platform.isMobile));
 
     const dragHandle = headerEl.createDiv({
       cls: "base-board-column-drag-handle",

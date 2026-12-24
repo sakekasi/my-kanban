@@ -28,6 +28,7 @@ export class CardDetailModal extends Modal {
     new ButtonComponent(actionsEl)
       .setButtonText("Open in split pane")
       .setIcon("lucide-columns")
+      .setClass("base-board-card-modal-split")
       .onClick(() => {
         this.close();
         const leaf = this.app.workspace.getLeaf("split");

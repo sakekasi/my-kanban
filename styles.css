@@ -54,7 +54,7 @@
 /* ---- Column ---- */
 
 .base-board-column {
-  flex: 0 0 280px;
+  flex: 0 0 var(--base-board-column-width, 280px);
   max-height: 100%;
   display: flex;
   flex-direction: column;
@@ -164,7 +164,7 @@
 /* ---- Column drag placeholder ---- */
 
 .base-board-column-placeholder {
-  flex: 0 0 280px;
+  flex: 0 0 var(--base-board-column-width, 280px);
   border: 1px dashed var(--interactive-accent);
   border-radius: var(--radius-m);
   background-color: color-mix(
@@ -359,9 +359,9 @@
 
 /* Collapsed column expands while a card is dragged over it */
 .base-board-column--collapsed.base-board-column--drag-expanded {
-  flex: 0 0 280px;
-  min-width: 280px;
-  max-width: 280px;
+  flex: 0 0 var(--base-board-column-width, 280px);
+  min-width: var(--base-board-column-width, 280px);
+  max-width: var(--base-board-column-width, 280px);
   max-height: 100%;
 }
 
@@ -1047,13 +1047,175 @@
   opacity: 0.6;
 }
 
+/* The header copy that follows the finger while a column is dragged */
+.base-board-column-ghost {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0.95;
+  background-color: var(--background-secondary);
+  border: 1px solid var(--interactive-accent);
+  border-radius: var(--radius-m);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+/* Finger-sized controls */
+.is-mobile .base-board-column-header {
+  padding: 4px 4px 4px 8px;
+}
+
+.is-mobile .base-board-column--collapsed .base-board-column-header {
+  padding: 8px 4px;
+}
+
+.is-mobile .base-board-column-collapse-btn,
+.is-mobile .base-board-column-add-card,
+.is-mobile .base-board-column-menu-btn {
+  width: 40px;
+  height: 40px;
+}
+
+.is-mobile .base-board-column-collapse-btn {
+  width: 32px;
+}
+
+.is-mobile .base-board-column-add-card svg,
+.is-mobile .base-board-column-menu-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Holding anywhere on the header picks the column up, so the grip is noise. */
+.is-mobile .base-board-column-drag-handle {
+  display: none;
+}
+
+.is-mobile .base-board-column:not(.base-board-column--collapsed)
+  .base-board-column-title {
+  flex: 0 1 auto;
+  max-width: none;
+}
+
+.is-mobile .base-board-card-edit-btn {
+  top: 0;
+  right: 0;
+  width: 40px;
+  height: 40px;
+}
+
+.is-mobile .base-board-card-edit-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.is-mobile .base-board-card-title,
+.is-mobile .base-board-card:not(.base-board-card--has-thumbnail)
+  .base-board-tag-container {
+  padding-right: 28px;
+}
+
+.is-mobile .base-board-filter-pill {
+  padding: 6px 12px;
+  border-radius: 16px;
+}
+
+/* iOS zooms the page when a focused input's text is under 16px. */
+.is-mobile .base-board-add-card-input,
+.is-mobile .base-board-card-rename-input,
+.is-mobile .base-board-column-title-input {
+  font-size: max(16px, var(--font-ui-small));
+}
+
+/* Both grow to fit their text; leave a gap when scrolled into view. */
+.is-mobile .base-board-add-card-input,
+.is-mobile .base-board-card-rename-input {
+  overflow: hidden;
+  resize: none;
+  scroll-margin: 12px;
+}
+
+/* A tap leaves :hover stuck on the card. */
+.is-mobile .base-board-card:hover:not(.base-board-card--selected):not(
+    .base-board-card--just-dropped
+  ) {
+  border-color: var(--background-modifier-border);
+  box-shadow: none;
+}
+
+/* Phone: one column at a time, with the next one peeking in */
+.is-phone .base-board-container {
+  --base-board-column-width: min(84vw, 340px);
+}
+
+.is-phone .base-board-board {
+  scroll-snap-type: x mandatory;
+}
+
+/* Snapping would fight the edge auto-scroll. */
+.is-phone .base-board-board--is-dragging {
+  scroll-snap-type: none;
+}
+
+.is-phone .base-board-column,
+.is-phone .base-board-add-column-btn,
+.is-phone .my-kanban-claude-column {
+  scroll-snap-align: center;
+}
+
+/* Fill the pane, but keep the columns clear of the floating nav bar. */
+.is-phone .workspace-leaf-content[data-type="bases"]
+  .bases-view:has(> .base-board-container) {
+  padding: 0;
+  scrollbar-gutter: auto;
+}
+
+.is-phone .workspace-leaf-content[data-type="bases"] .base-board-board {
+  padding-bottom: max(12px, calc(var(--view-bottom-spacing, 0px) + 12px));
+}
+
+/* Tags on one swipeable line, so the board gets the height */
+.is-phone .base-board-filter-bar {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.is-phone .base-board-filter-bar > * {
+  flex-shrink: 0;
+}
+
+.is-phone .base-board-filter-clear {
+  position: sticky;
+  right: -12px;
+  z-index: 1;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  margin-right: -12px;
+  padding: 0 12px;
+  border-radius: 0;
+  background-color: var(--background-secondary);
+}
+
+/* The note preview gets the whole screen; there is no split pane to open. */
+.is-phone .modal.base-board-card-modal {
+  width: 100%;
+  max-width: 100%;
+}
+
+.is-phone .base-board-card-modal-split,
+.is-phone .base-board-card-modal .base-board-rogue-leaf-container .view-header {
+  display: none;
+}
+
 /* ==========================================================================
    Feedback for Claude Code — Claude column and feedback mode overlay
    ========================================================================== */
 
 .my-kanban-claude-column {
   --claude-orange: #d97757;
-  flex: 0 0 280px;
+  flex: 0 0 var(--base-board-column-width, 280px);
   max-height: 100%;
   display: flex;
   flex-direction: column;

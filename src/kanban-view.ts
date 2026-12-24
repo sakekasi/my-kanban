@@ -43,6 +43,7 @@ import {
 } from "./constants";
 
 interface BoardScrollState {
+  filterLeft: number;
   boardLeft: number;
   viewTop: number;
   columnTops: Map<string, number>;
@@ -731,6 +732,9 @@ export class KanbanView extends BasesView implements HoverParent {
       });
 
     return {
+      filterLeft:
+        this.containerEl.querySelector(".base-board-filter-bar")?.scrollLeft ??
+        0,
       boardLeft: boardEl?.scrollLeft ?? 0,
       viewTop: this.scrollEl.scrollTop,
       columnTops,
@@ -744,6 +748,9 @@ export class KanbanView extends BasesView implements HoverParent {
     // All columns are attached, so these assignments restore against the final
     // layout and cannot race a deferred callback from an earlier render.
     boardEl.scrollLeft = state.boardLeft;
+    this.containerEl
+      .querySelector(".base-board-filter-bar")
+      ?.scrollTo({ left: state.filterLeft, behavior: "instant" });
     this.scrollEl.scrollTop = state.viewTop;
 
     boardEl
@@ -956,6 +963,11 @@ export class KanbanView extends BasesView implements HoverParent {
     if (this.renderTimer) window.clearTimeout(this.renderTimer);
     this.renderTimer = window.setTimeout(() => {
       this.renderTimer = null;
+      // Rebuilding the board would drop the card under the user's finger.
+      if (this.dragDropManager.isTouchDragging) {
+        this.scheduleRender();
+        return;
+      }
       this.render();
     }, 50);
   }
