@@ -27,7 +27,11 @@ import {
   OrderValue,
   readOrderValue,
 } from "./order";
-import { coerceColumnValue, GroupByValueType } from "./value-utils";
+import {
+  coerceColumnValue,
+  findDoneColumn,
+  GroupByValueType,
+} from "./value-utils";
 import {
   NO_VALUE_COLUMN,
   ORDER_PROPERTY,
@@ -564,6 +568,10 @@ export class KanbanView extends BasesView implements HoverParent {
     }
 
     return dataColumns;
+  }
+
+  public getDoneColumn(): string | null {
+    return findDoneColumn(this.getColumns());
   }
 
   public getCollapsedColumns(): Record<string, boolean> {

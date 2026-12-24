@@ -1115,6 +1115,60 @@
   padding-right: 28px;
 }
 
+/* Round done button, left of the title. The tap area reaches the card's edge. */
+.base-board-card-title--has-done-btn {
+  position: relative;
+  padding-left: 28px;
+}
+
+.base-board-card-done-btn {
+  position: absolute;
+  top: calc(0.675em - 20px); /* centered on the title's first line */
+  left: -12px;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.base-board-card-done-circle {
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--text-faint);
+  border-radius: 50%;
+  color: transparent;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.base-board-card-done-circle svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 3px;
+}
+
+.base-board-card-done-btn[aria-checked="true"] .base-board-card-done-circle {
+  background-color: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.base-board-card-title:has(> .base-board-card-done-btn[aria-checked="true"])
+  > span {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.base-board-undo-btn {
+  margin-left: 12px;
+}
+
 .is-mobile .base-board-filter-pill {
   padding: 6px 12px;
   border-radius: 16px;
